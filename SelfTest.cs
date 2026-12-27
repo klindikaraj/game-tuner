@@ -190,6 +190,19 @@ static class SelfTest
         Check("nome già occupato: numero aggiunto, nessun preset perso", m.Presets.SequenceEqual([Preset.Neutral, edited with { Name = "Neutro personalizzato 2" }, taken, Vivid]));
         Check("nomi non validi: vuoto, riservato, doppio", m.NameError("  ") != null && m.NameError(" NEUTRO ") != null && m.NameError("vivido") != null && m.NameError("Nuovo") == null);
 
+        var scene = Preview.Scene();
+        var range = new DvcInfo(50, 0, 100, 50);
+        static bool SameRgb(byte[] a, byte[] b) => Enumerable.Range(0, a.Length).All(i => i % 4 == 3 || a[i] == b[i]);
+        static bool Gray(byte[] a) => Enumerable.Range(0, a.Length / 4).All(i => a[i * 4] == a[i * 4 + 1] && a[i * 4 + 1] == a[i * 4 + 2]);
+        Check("anteprima: Neutro lascia l'immagine identica", SameRgb(scene, Preview.Apply(scene, Preset.Neutral, range, true)));
+        Check("anteprima: saturazione minima = grigi", !Gray(scene) && Gray(Preview.Apply(scene, Preset.Neutral with { Saturation = 0 }, range, true)));
+        Check("anteprima: senza driver e con HDR nessun effetto simulato", SameRgb(scene, Preview.Apply(scene, Other, null, false)));
+        Check("anteprima: scena senza aree scoperte", Enumerable.Range(0, scene.Length / 4).All(i => scene[i * 4 + 3] == 255));
+        byte[] pixel = [64, 128, 192, 0];
+        var ramp = Vivid.Ramp();
+        Check("anteprima: usa la stessa curva dello schermo", SameRgb(Preview.Apply(pixel, Vivid, null, true),
+            [(byte)Math.Round(ramp[512 + 64] / 257.0), (byte)Math.Round(ramp[256 + 128] / 257.0), (byte)Math.Round(ramp[192] / 257.0), 0]));
+
         Console.WriteLine(failures == 0 ? "Tutti i controlli superati." : $"{failures} controlli falliti.");
         return failures == 0 ? 0 : 1;
     }

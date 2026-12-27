@@ -37,6 +37,11 @@ public partial class MainWindow : Window
     bool closing, ending;         // in chiusura; ending = senza domande
     AskDialog? dialog;
 
+    readonly byte[] scene = Preview.Scene();
+    DvcInfo? dvc;                 // saturazione e modo colore del monitor di questa finestra
+    ColorMode mode;
+    bool previewQueued;
+
     public static readonly DependencyProperty IsDirtyProperty = DependencyProperty.Register(nameof(IsDirty), typeof(bool), typeof(MainWindow));
     public bool IsDirty { get => (bool)GetValue(IsDirtyProperty); private set => SetValue(IsDirtyProperty, value); }
 
@@ -50,6 +55,7 @@ public partial class MainWindow : Window
         migration = settings.ProtectNeutral();
 
         InitializeComponent();
+        BeforeImage.Source = Preview.ToImage(scene);
         EnabledBox.IsChecked = settings.Enabled;
         GameBox.Text = settings.GameProcess;
         PresetList.ItemsSource = settings.Presets;
@@ -127,8 +133,9 @@ public partial class MainWindow : Window
     {
         var id = Display.MonitorOf(hwnd);
         var adapter = id == null ? null : Display.AdapterName(id);
-        var dvc = id == null ? null : screen.ReadDvc(id);
-        var mode = id == null ? ColorMode.Unknown : screen.Mode(id);
+        dvc = id == null ? null : screen.ReadDvc(id);
+        mode = id == null ? ColorMode.Unknown : screen.Mode(id);
+        QueuePreview();
 
         SaturationSlider.IsEnabled = dvc != null;
         if (dvc != null && (SaturationSlider.Minimum != dvc.Min || SaturationSlider.Maximum != dvc.Max))
@@ -160,6 +167,7 @@ public partial class MainWindow : Window
             : settings.Enabled ? $"In attesa di {settings.GameProcess}"
             : "Spento";
         StatusDot.Fill = blocked != null || failed ? Brushes.OrangeRed : active ? Brushes.MediumSeaGreen : settings.Enabled ? Brushes.Goldenrod : Brushes.Gray;
+        ShowPreview(active && engine.ActiveMonitor == Display.MonitorOf(hwnd));
         TestButton.Content = testing ? "Ferma prova" : "Prova 10 secondi";
         TestButton.IsEnabled = blocked == null;
 
@@ -212,11 +220,42 @@ public partial class MainWindow : Window
         UpdateDirty();
     }
 
+    void Divider_Changed(object s, RoutedPropertyChangedEventArgs<double> e)
+    {
+        if (!loaded) return;
+        var x = Preview.Width * Divider.Value / 100;
+        AfterClip.Rect = new Rect(x, 0, Preview.Width - x, Preview.Height);
+    }
+
+    // Un solo ricalcolo anche se arrivano molti movimenti del cursore.
+    void QueuePreview()
+    {
+        if (previewQueued) return;
+        previewQueued = true;
+        Dispatcher.BeginInvoke(DispatcherPriority.Background, () =>
+        {
+            previewQueued = false;
+            AfterImage.Source = Preview.ToImage(Preview.Apply(scene, Current, dvc, mode != ColorMode.Hdr));
+        });
+    }
+
+    /// <param name="applied">Colori già applicati a questo schermo: sull'anteprima l'effetto si vedrebbe due volte.</param>
+    void ShowPreview(bool applied)
+    {
+        AfterImage.Visibility = Divider.Visibility = AfterLabel.Visibility = applied ? Visibility.Collapsed : Visibility.Visible;
+        BeforeLabel.Text = applied ? "Immagine originale" : "Prima";
+        PreviewNote.Text = applied ? "I colori sono già applicati a questo schermo: qui vedi l'immagine originale, altrimenti l'effetto si vedrebbe due volte."
+            : "Anteprima indicativa: la saturazione del driver può differire."
+                + (dvc == null ? " Saturazione non disponibile su questo monitor, quindi esclusa." : "")
+                + (mode == ColorMode.Hdr ? " Con HDR attivo è inclusa solo la saturazione." : "");
+    }
+
     void DrawCurve()
     {
         var ramp = Current.Ramp();
         PointCollection Points(int channel) => new(Enumerable.Range(0, 256).Select(i => new Point(i, 255 - ramp[channel * 256 + i] / 257.0)));
         (CurveR.Points, CurveG.Points, CurveB.Points) = (Points(0), Points(1), Points(2));
+        QueuePreview();
     }
 
     void UpdateDirty()
@@ -278,6 +317,7 @@ public partial class MainWindow : Window
         GammaSlider.Value = p.Gamma;
         WarmthSlider.Value = p.Warmth;
         baseline = Current;
+        DrawCurve();
         UpdateDirty();
         settings.SelectedPreset = p.Name;
     }
