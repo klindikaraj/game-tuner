@@ -27,10 +27,12 @@ public partial class App : Application
         engine = new ColorEngine(new Display(), dir, GameWatcher.Blocker);
 
         AppDomain.CurrentDomain.UnhandledException += (_, _) => engine.Restore();
-        SessionEnding += (_, _) => engine.Restore();
+        // Spegnimento ed errori: ripristino subito e nessuna domanda sulle modifiche non salvate.
+        Result End() => (MainWindow as GameTuner.MainWindow)?.EndNow() ?? engine.Restore();
+        SessionEnding += (_, _) => End();
         DispatcherUnhandledException += (_, args) =>
         {
-            var restored = engine.Restore();
+            var restored = End();
             args.Handled = true;
             MessageBox.Show($"Errore imprevisto: {args.Exception.Message}\n\n" +
                 (restored.Ok ? "I colori originali sono stati ripristinati." : restored.Message), "Game Tuner", MessageBoxButton.OK, MessageBoxImage.Error);

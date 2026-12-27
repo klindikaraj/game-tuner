@@ -1,7 +1,7 @@
 <Window x:Class="GameTuner.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="Game Tuner" Width="900" Height="760" MinWidth="780" MinHeight="560"
+        x:Name="Root" Title="Game Tuner" Width="900" Height="760" MinWidth="780" MinHeight="560"
         WindowStartupLocation="CenterScreen">
     <Window.Resources>
         <Style x:Key="Card" TargetType="Border">
@@ -58,12 +58,42 @@
                 <Border Style="{StaticResource Card}">
                     <StackPanel>
                         <TextBlock Style="{StaticResource Heading}" Text="Preset"/>
-                        <ListBox x:Name="PresetList" DisplayMemberPath="Name" Height="170" SelectionChanged="Preset_Selected" AutomationProperties.Name="Elenco preset"/>
-                        <Button Content="Salva modifiche" HorizontalAlignment="Stretch" Margin="0,10,0,0" Click="Save_Click"/>
-                        <Button Content="Elimina" HorizontalAlignment="Stretch" Margin="0,6,0,0" Click="Delete_Click"/>
+                        <ListBox x:Name="PresetList" Height="170" ScrollViewer.HorizontalScrollBarVisibility="Disabled" SelectionChanged="Preset_Selected" TextSearch.TextPath="Name" AutomationProperties.Name="Elenco preset">
+                            <ListBox.ItemContainerStyle>
+                                <Style TargetType="ListBoxItem" BasedOn="{StaticResource {x:Type ListBoxItem}}">
+                                    <Setter Property="AutomationProperties.Name" Value="{Binding Name}"/>
+                                    <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+                                </Style>
+                            </ListBox.ItemContainerStyle>
+                            <ListBox.ItemTemplate>
+                                <DataTemplate>
+                                    <DockPanel>
+                                        <TextBlock x:Name="Mark" DockPanel.Dock="Right" FontSize="12" Margin="8,0,12,0" VerticalAlignment="Center"/>
+                                        <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Name}"/>
+                                    </DockPanel>
+                                    <DataTemplate.Triggers>
+                                        <DataTrigger Binding="{Binding Name}" Value="Neutro">
+                                            <Setter TargetName="Mark" Property="Text" Value="Protetto"/>
+                                        </DataTrigger>
+                                        <MultiDataTrigger>
+                                            <MultiDataTrigger.Conditions>
+                                                <Condition Binding="{Binding IsSelected, RelativeSource={RelativeSource AncestorType=ListBoxItem}}" Value="True"/>
+                                                <Condition Binding="{Binding IsDirty, ElementName=Root}" Value="True"/>
+                                            </MultiDataTrigger.Conditions>
+                                            <Setter TargetName="Mark" Property="Text" Value="● Modificato"/>
+                                        </MultiDataTrigger>
+                                    </DataTemplate.Triggers>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+                        <TextBlock x:Name="PresetHint" Style="{StaticResource Hint}" Margin="0,8,0,0" MinHeight="48" AutomationProperties.LiveSetting="Polite"/>
+                        <Button x:Name="SaveButton" Content="Salva modifiche" HorizontalAlignment="Stretch" Margin="0,4,0,0" Click="Save_Click"/>
+                        <Button x:Name="DeleteButton" Content="Elimina" HorizontalAlignment="Stretch" Margin="0,6,0,0" Click="Delete_Click"/>
                         <Label Content="Nome nuovo preset" Target="{Binding ElementName=NameBox}" Padding="0,14,0,4"/>
-                        <TextBox x:Name="NameBox" MaxLength="40"/>
-                        <Button Content="Salva come nuovo" HorizontalAlignment="Stretch" Margin="0,6,0,0" Click="SaveNew_Click"/>
+                        <TextBox x:Name="NameBox" MaxLength="40" TextChanged="Name_Changed"/>
+                        <TextBlock x:Name="NameErrorText" FontSize="12" TextWrapping="Wrap" Margin="0,4,0,0" Foreground="{DynamicResource SystemFillColorCriticalBrush}"
+                                   Visibility="Collapsed" AutomationProperties.LiveSetting="Assertive"/>
+                        <Button x:Name="SaveNewButton" Content="Salva come nuovo" HorizontalAlignment="Stretch" Margin="0,6,0,0" Click="SaveNew_Click"/>
                     </StackPanel>
                 </Border>
 

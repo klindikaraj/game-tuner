@@ -30,6 +30,15 @@ public partial class MainWindow : Window
     DateTime testUntil, retryAt, nextMonitorCheck;
     Result? last;                 // ultimo esito del motore
     string? notice, hotkeyError, monitorWarning;
+    readonly string? migration;
+
+    Preset selected = Preset.Neutral, baseline = Preset.Neutral; // preset caricato e suoi valori sui cursori
+    bool selecting;               // selezione cambiata dal codice, non dall'utente
+    bool closing, ending;         // in chiusura; ending = senza domande
+    AskDialog? dialog;
+
+    public static readonly DependencyProperty IsDirtyProperty = DependencyProperty.Register(nameof(IsDirty), typeof(bool), typeof(MainWindow));
+    public bool IsDirty { get => (bool)GetValue(IsDirtyProperty); private set => SetValue(IsDirtyProperty, value); }
 
     internal MainWindow(ColorEngine engine, string dir, Result? pendingRestore)
     {
@@ -38,12 +47,15 @@ public partial class MainWindow : Window
         settings = Settings.Load(dir, out notice);
         if (pendingRestore is { Ok: true }) notice = "La sessione precedente si era interrotta: ho ripristinato i colori originali.";
         last = pendingRestore;
+        migration = settings.ProtectNeutral();
 
         InitializeComponent();
         EnabledBox.IsChecked = settings.Enabled;
         GameBox.Text = settings.GameProcess;
         PresetList.ItemsSource = settings.Presets;
-        PresetList.SelectedItem = settings.Presets.Find(p => p.Name == settings.SelectedPreset) ?? settings.Presets[0];
+        LoadPreset(settings.Presets.Find(p => p.Name == settings.SelectedPreset) ?? settings.Presets[0]);
+        PresetList.SelectedItem = selected;
+        if (migration != null) Persist();
         ShowHotkey();
         loaded = true;
         DrawCurve();
@@ -53,7 +65,7 @@ public partial class MainWindow : Window
         SystemEvents.PowerModeChanged += PowerChanged;
     }
 
-    Preset Current => new((PresetList.SelectedItem as Preset)?.Name ?? "", (int)SaturationSlider.Value, (int)BrightnessSlider.Value,
+    Preset Current => new(selected.Name, (int)SaturationSlider.Value, (int)BrightnessSlider.Value,
         (int)ContrastSlider.Value, Math.Round(GammaSlider.Value, 2), (int)WarmthSlider.Value);
 
     protected override void OnSourceInitialized(EventArgs e)
@@ -93,8 +105,8 @@ public partial class MainWindow : Window
         var blocked = GameWatcher.Blocker();
         if (blocked != null) testUntil = default;
         var testing = now < testUntil;
-        var game = settings.Enabled && !testing ? GameWatcher.ForegroundGame(settings.GameProcess) : 0;
-        var target = testing ? Display.MonitorOf(hwnd) : game != 0 ? Display.MonitorOf(game) : null;
+        var game = settings.Enabled && !testing && !closing && !ending ? GameWatcher.ForegroundGame(settings.GameProcess) : 0;
+        var target = closing || ending ? null : testing ? Display.MonitorOf(hwnd) : game != 0 ? Display.MonitorOf(game) : null;
 
         if (now >= retryAt)
         {
@@ -119,7 +131,12 @@ public partial class MainWindow : Window
         var mode = id == null ? ColorMode.Unknown : screen.Mode(id);
 
         SaturationSlider.IsEnabled = dvc != null;
-        if (dvc != null) { SaturationSlider.Minimum = dvc.Min; SaturationSlider.Maximum = dvc.Max; }
+        if (dvc != null && (SaturationSlider.Minimum != dvc.Min || SaturationSlider.Maximum != dvc.Max))
+        {
+            (SaturationSlider.Minimum, SaturationSlider.Maximum) = (dvc.Min, dvc.Max);
+            if (!IsDirty) baseline = Current; // un valore limitato dal driver non è una modifica dell'utente
+            UpdateDirty();
+        }
 
         var w = new List<string>();
         if (adapter?.Contains("NVIDIA", StringComparison.OrdinalIgnoreCase) != true) w.Add("Questo monitor non è collegato alla scheda NVIDIA: la saturazione non è disponibile.");
@@ -146,16 +163,16 @@ public partial class MainWindow : Window
         TestButton.Content = testing ? "Ferma prova" : "Prova 10 secondi";
         TestButton.IsEnabled = blocked == null;
 
-        var text = string.Join("\n", new[] { blocked, last?.Message, notice, hotkeyError, monitorWarning }.Where(s => !string.IsNullOrEmpty(s)).Distinct());
+        var text = string.Join("\n", new[] { blocked, last?.Message, notice, migration, hotkeyError, monitorWarning }.Where(s => !string.IsNullOrEmpty(s)).Distinct());
         if (WarningText.Text != text) WarningText.Text = text;
         WarningCard.Visibility = text == "" ? Visibility.Collapsed : Visibility.Visible;
         NeutralButton.Visibility = last is { Corrupt: true } ? Visibility.Visible : Visibility.Collapsed;
     }
 
-    void Persist()
+    bool Persist()
     {
-        try { settings.Save(dir); }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { notice = "Impostazioni non salvate: " + e.Message; }
+        try { settings.Save(dir); return true; }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { notice = "Impostazioni non salvate: " + e.Message; return false; }
     }
 
     void SetEnabled(bool on)
@@ -192,6 +209,7 @@ public partial class MainWindow : Window
         if (!loaded) return;
         changed = true; // applicato dal prossimo controllo, se i colori sono attivi
         DrawCurve();
+        UpdateDirty();
     }
 
     void DrawCurve()
@@ -201,61 +219,118 @@ public partial class MainWindow : Window
         (CurveR.Points, CurveG.Points, CurveB.Points) = (Points(0), Points(1), Points(2));
     }
 
+    void UpdateDirty()
+    {
+        IsDirty = Current != baseline;
+        var isProtected = selected == Preset.Neutral;
+        SaveButton.IsEnabled = IsDirty && !isProtected;
+        DeleteButton.IsEnabled = !isProtected;
+        PresetHint.Text = (isProtected, IsDirty) switch
+        {
+            (true, true) => "Neutro è protetto: per conservare le modifiche usa \"Salva come nuovo\".",
+            (true, false) => "Neutro è protetto: non si può modificare né eliminare.",
+            (false, true) => "Modifiche non salvate.",
+            _ => "Nessuna modifica da salvare."
+        };
+    }
+
     void Preset_Selected(object s, RoutedEventArgs e)
     {
-        if (PresetList.SelectedItem is not Preset p) return;
+        if (selecting || PresetList.SelectedItem is not Preset p || p == selected) return;
+        if (!IsDirty) { LoadPreset(p); Persist(); return; }
+
+        // La domanda si apre a evento concluso, con la selezione tornata sul preset modificato.
+        selecting = true;
+        Dispatcher.BeginInvoke(() =>
+        {
+            PresetList.SelectedItem = selected;
+            selecting = false;
+            if (dialog == null && !closing && ResolveUnsaved()) Select(p);
+        });
+    }
+
+    /// <summary>true se si può proseguire: niente da salvare, salvato, oppure modifiche scartate.</summary>
+    bool ResolveUnsaved()
+    {
+        if (!IsDirty) return true;
+        if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
+        var isProtected = selected == Preset.Neutral;
+        dialog = new AskDialog(isProtected
+            ? "Hai spostato i cursori partendo da Neutro, che è protetto. Vuoi salvare i valori in un nuovo preset?"
+            : $"Vuoi salvare le modifiche al preset \"{selected.Name}\"?", isProtected ? settings.NameError : null) { Owner = this };
+        dialog.ShowDialog();
+        var (answer, name) = (dialog.Answer, dialog.PresetName);
+        dialog = null;
+        return answer switch
+        {
+            Answer.Save => StorePreset(isProtected ? Current with { Name = name } : Current),
+            Answer.Discard => true,
+            _ => false
+        };
+    }
+
+    void LoadPreset(Preset p)
+    {
+        selected = p;
         SaturationSlider.Value = p.Saturation;
         BrightnessSlider.Value = p.Brightness;
         ContrastSlider.Value = p.Contrast;
         GammaSlider.Value = p.Gamma;
         WarmthSlider.Value = p.Warmth;
-        if (!loaded) return;
+        baseline = Current;
+        UpdateDirty();
         settings.SelectedPreset = p.Name;
-        Persist();
     }
 
-    void StorePreset(Preset p)
+    /// <summary>false se il file non è stato scritto.</summary>
+    bool StorePreset(Preset p)
     {
         var i = settings.Presets.FindIndex(x => x.Name.Equals(p.Name, StringComparison.CurrentCultureIgnoreCase));
         if (i >= 0) settings.Presets[i] = p; else settings.Presets.Add(p);
-        RefreshPresets(p);
+        return Select(p);
     }
 
-    void RefreshPresets(Preset select)
+    bool Select(Preset p)
     {
+        selecting = true;
         PresetList.Items.Refresh();
-        PresetList.SelectedItem = select;
-        settings.SelectedPreset = select.Name;
-        Persist();
+        PresetList.SelectedItem = p;
+        PresetList.ScrollIntoView(p);
+        selecting = false;
+        LoadPreset(p);
+        return Persist();
     }
 
-    void Save_Click(object s, RoutedEventArgs e)
-    {
-        if (PresetList.SelectedItem is Preset) StorePreset(Current);
-    }
+    void Save_Click(object s, RoutedEventArgs e) => StorePreset(Current);
 
     void SaveNew_Click(object s, RoutedEventArgs e)
     {
+        if (settings.NameError(NameBox.Text) is { } error)
+        {
+            NameErrorText.Text = error;
+            NameErrorText.Visibility = Visibility.Visible;
+            NameBox.Focus();
+            return;
+        }
         var name = NameBox.Text.Trim();
-        if (name == "") { notice = "Scrivi un nome per il nuovo preset."; return; }
-        if (settings.Presets.Any(p => p.Name.Equals(name, StringComparison.CurrentCultureIgnoreCase))) { notice = $"Esiste già un preset \"{name}\": scegli un altro nome."; return; }
-        notice = null;
         NameBox.Clear();
         StorePreset(Current with { Name = name });
     }
 
+    void Name_Changed(object s, RoutedEventArgs e) => NameErrorText.Visibility = Visibility.Collapsed;
+
     void Delete_Click(object s, RoutedEventArgs e)
     {
-        if (PresetList.SelectedItem is not Preset p) return;
-        if (settings.Presets.Count == 1) { notice = "Deve restare almeno un preset."; return; }
-        if (MessageBox.Show(this, $"Eliminare il preset \"{p.Name}\"?", "Game Tuner", MessageBoxButton.YesNo) != MessageBoxResult.Yes) return;
-        settings.Presets.Remove(p);
-        RefreshPresets(settings.Presets[0]);
+        if (MessageBox.Show(this, $"Eliminare il preset \"{selected.Name}\"?", "Game Tuner", MessageBoxButton.YesNo, MessageBoxImage.None, MessageBoxResult.No) != MessageBoxResult.Yes || ending) return;
+        settings.Presets.Remove(selected);
+        Select(settings.Presets[0]);
     }
+    void Game_LostFocus(object s, RoutedEventArgs e) => CommitGame();
 
-    void Game_LostFocus(object s, RoutedEventArgs e)
+    void CommitGame()
     {
         var name = GameBox.Text.Trim();
+        if (name == settings.GameProcess) return;
         if (name == "") { GameBox.Text = settings.GameProcess; return; }
         settings.GameProcess = name;
         Persist();
@@ -289,14 +364,39 @@ public partial class MainWindow : Window
             ? null : $"{HotkeyBox.Text} è già usato da un altro programma: scegli un'altra combinazione.";
     }
 
+    /// <summary>Spegnimento di Windows o errore: ripristina subito, senza domande e senza poter riapplicare i colori.</summary>
+    internal Result EndNow()
+    {
+        ending = true;
+        var r = engine.Restore();
+        dialog?.Close();
+        return r;
+    }
+
     protected override void OnClosing(CancelEventArgs e)
     {
         base.OnClosing(e);
+        if (dialog != null && !ending) { e.Cancel = true; return; } // c'è già una domanda aperta
+
+        // Prima i colori, poi la domanda: finché closing è true Tick può solo ripristinare.
+        closing = true;
+        testUntil = default;
+        engine.Restore();
+        CommitGame();
+        if (!ending && !ResolveUnsaved() && !ending)
+        {
+            e.Cancel = true;
+            closing = false;
+            changed = true;
+            Tick();
+            return;
+        }
+
         timer.Stop();
         SystemEvents.DisplaySettingsChanged -= DisplayChanged;
         SystemEvents.PowerModeChanged -= PowerChanged;
         UnregisterHotKey(hwnd, HotkeyId);
         var r = engine.Restore();
-        if (!r.Ok) MessageBox.Show(this, r.Message + "\n\nRiproverò alla prossima apertura.", "Game Tuner", MessageBoxButton.OK, MessageBoxImage.Warning);
+        if (!r.Ok && !ending) MessageBox.Show(this, r.Message + "\n\nRiproverò alla prossima apertura.", "Game Tuner", MessageBoxButton.OK, MessageBoxImage.Warning);
     }
 }
