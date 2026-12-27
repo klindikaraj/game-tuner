@@ -56,10 +56,10 @@ public partial class SliderRow : UserControl
     /// <summary>Acquisisce il testo digitato. Se non è valido il cursore non si muove.</summary>
     public void Commit()
     {
-        if (Box.Text == Format()) { ShowError(null); return; }
+        if (Box.Text == Format()) { ErrorText.SetError(null); return; }
         var error = Parse(Box.Text, Minimum, Maximum, Decimals, out var value);
         if (error == null) Value = value;
-        else ShowError(error);
+        else ErrorText.SetError(error);
     }
 
     string Format() => Bar.Value.ToString(Decimals == 0 ? "0" : "0." + new string('0', Decimals), Italian);
@@ -67,13 +67,7 @@ public partial class SliderRow : UserControl
     void ShowValue()
     {
         Box.Text = Format();
-        ShowError(null);
-    }
-
-    void ShowError(string? text)
-    {
-        ErrorText.Text = text ?? "";
-        ErrorText.Visibility = text == null ? Visibility.Collapsed : Visibility.Visible;
+        ErrorText.SetError(null);
     }
 
     void Bar_Changed(object s, RoutedPropertyChangedEventArgs<double> e)

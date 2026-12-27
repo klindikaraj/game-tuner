@@ -1,7 +1,9 @@
+using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
@@ -29,8 +31,12 @@ public partial class MainWindow : Window
     bool changed;                 // valori da riapplicare
     DateTime testUntil, retryAt, nextMonitorCheck;
     Result? last;                 // ultimo esito del motore
-    string? notice, hotkeyError, monitorWarning;
-    readonly string? migration;
+    string? partial, saveError;   // applicazione parziale; impostazioni non scritte
+    string statusKey = "";
+    DateTime confirmUntil;
+    List<string> monitorWarnings = [];
+    readonly ObservableCollection<Message> shown = [];
+    readonly List<Message> infos = []; // si chiudono a mano
 
     Preset selected = Preset.Neutral, baseline = Preset.Neutral; // preset caricato e suoi valori sui cursori
     bool selecting;               // selezione cambiata dal codice, non dall'utente
@@ -49,15 +55,17 @@ public partial class MainWindow : Window
     {
         this.engine = engine;
         this.dir = dir;
-        settings = Settings.Load(dir, out notice);
-        if (pendingRestore is { Ok: true }) notice = "La sessione precedente si era interrotta: ho ripristinato i colori originali.";
+        settings = Settings.Load(dir, out var loadWarning);
         last = pendingRestore;
-        migration = settings.ProtectNeutral();
+        var migration = settings.ProtectNeutral();
+        foreach (var info in new[] { pendingRestore is { Ok: true } ? "La sessione precedente si era interrotta: ho ripristinato i colori originali." : null, loadWarning, migration })
+            if (info != null) infos.Add(new(Kind.Informazione, info));
 
         InitializeComponent();
         BeforeImage.Source = Preview.ToImage(scene);
         EnabledBox.IsChecked = settings.Enabled;
         GameBox.Text = settings.GameProcess;
+        Messages.ItemsSource = shown;
         PresetList.ItemsSource = settings.Presets;
         LoadPreset(settings.Presets.Find(p => p.Name == settings.SelectedPreset) ?? settings.Presets[0]);
         PresetList.SelectedItem = selected;
@@ -120,7 +128,7 @@ public partial class MainWindow : Window
             if (result != null)
             {
                 last = result;
-                if (target != null && result.Ok) notice = result.Message; // resta leggibile dopo l'alt-tab
+                if (target != null && result.Ok) partial = result.Message == "" ? null : result.Message; // resta leggibile dopo l'alt-tab
                 if (result.Ok) changed = false;
                 else { retryAt = now.AddSeconds(5); testUntil = default; }
             }
@@ -150,7 +158,7 @@ public partial class MainWindow : Window
         else if (dvc == null) w.Add("Il driver NVIDIA non risponde alla lettura della saturazione: funzionano solo le altre regolazioni.");
         if (mode == ColorMode.Hdr) w.Add("HDR attivo: luminosità, contrasto, gamma e calore non vengono applicati.");
         if (mode == ColorMode.Acm) w.Add("Gestione automatica del colore attiva: la resa di gamma e calore può essere diversa dal previsto.");
-        monitorWarning = w.Count == 0 ? null : string.Join("\n", w);
+        monitorWarnings = w;
         MonitorText.Text = $"Monitor di questa finestra: {adapter ?? "non riconosciuto"} · {mode switch { ColorMode.Sdr => "SDR", ColorMode.Acm => "SDR con gestione colore", ColorMode.Hdr => "HDR", _ => "stato HDR non rilevabile" }}" +
             (dvc == null ? "" : $" · saturazione driver {dvc.Current} (da {dvc.Min} a {dvc.Max}, normale {dvc.Default})");
     }
@@ -171,16 +179,47 @@ public partial class MainWindow : Window
         TestButton.Content = testing ? "Ferma prova" : "Prova 10 secondi";
         TestButton.IsEnabled = blocked == null;
 
-        var text = string.Join("\n", new[] { blocked, last?.Message, notice, migration, hotkeyError, monitorWarning }.Where(s => !string.IsNullOrEmpty(s)).Distinct());
-        if (WarningText.Text != text) WarningText.Text = text;
-        WarningCard.Visibility = text == "" ? Visibility.Collapsed : Visibility.Visible;
+        // Il conto alla rovescia cambia ogni secondo: si annuncia solo il cambio di stato.
+        var key = testing ? "prova" : StatusText.Text;
+        if (key != statusKey) { statusKey = key; StatusText.Announce(); }
+
+        var list = new List<Message>();
+        if (blocked != null) list.Add(new(Kind.Errore, blocked));
+        if (failed && last!.Message != blocked) list.Add(new(Kind.Errore, last.Message));
+        if (saveError != null) list.Add(new(Kind.Errore, saveError));
+        if (partial != null) list.Add(new(Kind.Avviso, partial));
+        list.AddRange(monitorWarnings.Select(w => new Message(Kind.Avviso, w)));
+        list.AddRange(infos);
+        // Solo le differenze: le righe già presenti non vanno rilette dal lettore di schermo.
+        foreach (var gone in shown.Except(list).ToList()) shown.Remove(gone);
+        for (var i = 0; i < list.Count; i++)
+            if (!shown.Contains(list[i])) shown.Insert(i, list[i]);
+        if (DateTime.UtcNow >= confirmUntil) Confirmation.Visibility = Visibility.Hidden;
         NeutralButton.Visibility = last is { Corrupt: true } ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    void Message_Loaded(object s, RoutedEventArgs e) => ((TextBlock)s).Announce();
+
+    void Dismiss_Click(object s, RoutedEventArgs e)
+    {
+        infos.Remove((Message)((FrameworkElement)s).DataContext);
+        Tick();
+    }
+
+    /// <summary>Conferma in basso per 5 secondi. Non appare se le impostazioni non sono state scritte.</summary>
+    void Confirm(string text)
+    {
+        if (saveError != null) return;
+        ConfirmText.Text = text;
+        Confirmation.Visibility = Visibility.Visible;
+        confirmUntil = DateTime.UtcNow.AddSeconds(5);
+        ConfirmText.Announce();
     }
 
     bool Persist()
     {
-        try { settings.Save(dir); return true; }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { notice = "Impostazioni non salvate: " + e.Message; return false; }
+        try { settings.Save(dir); saveError = null; return true; }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { saveError = "Impostazioni non salvate: " + e.Message; return false; }
     }
 
     void SetEnabled(bool on)
@@ -197,9 +236,10 @@ public partial class MainWindow : Window
 
     void Test_Click(object s, RoutedEventArgs e)
     {
-        testUntil = DateTime.UtcNow < testUntil ? default : DateTime.UtcNow.AddSeconds(10);
+        var stop = DateTime.UtcNow < testUntil;
+        testUntil = stop ? default : DateTime.UtcNow.AddSeconds(10);
         retryAt = default;
-        notice = null;
+        if (!stop) partial = null;
         changed = true;
         Tick();
     }
@@ -208,6 +248,7 @@ public partial class MainWindow : Window
     {
         if (Display.MonitorOf(hwnd) is not { } id) return;
         last = engine.ForceNeutral(id);
+        if (last.Ok) Confirm(last.Message);
         retryAt = default;
         Tick();
     }
@@ -223,6 +264,7 @@ public partial class MainWindow : Window
     {
         if (!loaded) return;
         changed = true; // applicato dal prossimo controllo, se i colori sono attivi
+        partial = null; // riguardava i valori precedenti
         DrawCurve();
         UpdateDirty();
     }
@@ -348,39 +390,45 @@ public partial class MainWindow : Window
         return Persist();
     }
 
-    void Save_Click(object s, RoutedEventArgs e) => StorePreset(Current);
+    void Save_Click(object s, RoutedEventArgs e)
+    {
+        StorePreset(Current);
+        Confirm($"Preset \"{selected.Name}\" salvato.");
+    }
 
     void SaveNew_Click(object s, RoutedEventArgs e)
     {
         if (settings.NameError(NameBox.Text) is { } error)
         {
-            NameErrorText.Text = error;
-            NameErrorText.Visibility = Visibility.Visible;
+            NameErrorText.SetError(error);
             NameBox.Focus();
             return;
         }
         var name = NameBox.Text.Trim();
         NameBox.Clear();
         StorePreset(Current with { Name = name });
+        Confirm($"Preset \"{name}\" creato.");
     }
 
-    void Name_Changed(object s, RoutedEventArgs e) => NameErrorText.Visibility = Visibility.Collapsed;
+    void Name_Changed(object s, RoutedEventArgs e) => NameErrorText.SetError(null);
 
     void Delete_Click(object s, RoutedEventArgs e)
     {
         if (MessageBox.Show(this, $"Eliminare il preset \"{selected.Name}\"?", "Game Tuner", MessageBoxButton.YesNo, MessageBoxImage.None, MessageBoxResult.No) != MessageBoxResult.Yes || ending) return;
+        var name = selected.Name;
         settings.Presets.Remove(selected);
         Select(settings.Presets[0]);
+        Confirm($"Preset \"{name}\" eliminato.");
     }
     void Game_LostFocus(object s, RoutedEventArgs e) => CommitGame();
 
     void CommitGame()
     {
         var name = GameBox.Text.Trim();
-        if (name == settings.GameProcess) return;
-        if (name == "") { GameBox.Text = settings.GameProcess; return; }
+        GameErrorText.SetError(name == "" ? $"Scrivi il nome del processo. Resta attivo \"{settings.GameProcess}\"." : null);
+        if (name == "" || name == settings.GameProcess) return;
         settings.GameProcess = name;
-        Persist();
+        if (Persist()) Confirm($"Gioco impostato: {name}.");
     }
 
     void Hotkey_KeyDown(object s, KeyEventArgs e)
@@ -389,11 +437,11 @@ public partial class MainWindow : Window
         if (key == Key.Tab && Keyboard.Modifiers is ModifierKeys.None or ModifierKeys.Shift) return; // navigazione da tastiera
         e.Handled = true;
         if (key is Key.LeftCtrl or Key.RightCtrl or Key.LeftAlt or Key.RightAlt or Key.LeftShift or Key.RightShift or Key.LWin or Key.RWin) return;
-        if ((Keyboard.Modifiers & (ModifierKeys.Control | ModifierKeys.Alt)) == 0) { hotkeyError = "Il tasto rapido deve includere Ctrl o Alt."; return; }
+        if ((Keyboard.Modifiers & (ModifierKeys.Control | ModifierKeys.Alt)) == 0) { HotkeyErrorText.SetError("Il tasto rapido deve includere Ctrl o Alt."); return; }
         (settings.HotkeyModifiers, settings.HotkeyKey) = (Keyboard.Modifiers, key);
         ShowHotkey();
-        SetHotkey();
-        Persist();
+        var free = SetHotkey();
+        if (Persist() && free) Confirm($"Tasto rapido impostato: {HotkeyBox.Text}.");
     }
 
     void ShowHotkey()
@@ -403,12 +451,13 @@ public partial class MainWindow : Window
             + (m.HasFlag(ModifierKeys.Shift) ? "Maiusc+" : "") + (m.HasFlag(ModifierKeys.Windows) ? "Win+" : "") + settings.HotkeyKey;
     }
 
-    void SetHotkey()
+    bool SetHotkey()
     {
         UnregisterHotKey(hwnd, HotkeyId);
         // I valori di ModifierKeys coincidono con MOD_ALT, MOD_CONTROL, MOD_SHIFT, MOD_WIN.
-        hotkeyError = RegisterHotKey(hwnd, HotkeyId, (uint)settings.HotkeyModifiers | NoRepeat, (uint)KeyInterop.VirtualKeyFromKey(settings.HotkeyKey))
-            ? null : $"{HotkeyBox.Text} è già usato da un altro programma: scegli un'altra combinazione.";
+        var ok = RegisterHotKey(hwnd, HotkeyId, (uint)settings.HotkeyModifiers | NoRepeat, (uint)KeyInterop.VirtualKeyFromKey(settings.HotkeyKey));
+        HotkeyErrorText.SetError(ok ? null : $"{HotkeyBox.Text} è già usato da un altro programma: scegli un'altra combinazione.");
+        return ok;
     }
 
     /// <summary>Spegnimento di Windows o errore: ripristina subito, senza domande e senza poter riapplicare i colori.</summary>

@@ -25,6 +25,14 @@
             <Setter Property="TextWrapping" Value="Wrap"/>
             <Setter Property="FontSize" Value="12"/>
         </Style>
+        <Style x:Key="FieldError" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="{DynamicResource SystemFillColorCriticalBrush}"/>
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
+            <Setter Property="Margin" Value="0,4,0,0"/>
+            <Setter Property="Visibility" Value="Collapsed"/>
+            <Setter Property="AutomationProperties.LiveSetting" Value="Assertive"/>
+        </Style>
     </Window.Resources>
 
     <DockPanel>
@@ -38,15 +46,53 @@
             </DockPanel>
         </Border>
 
+        <!-- Fuori dalla pagina che scorre: errori e blocchi restano sempre in vista. -->
+        <ScrollViewer DockPanel.Dock="Top" MaxHeight="170" Margin="16,0" VerticalScrollBarVisibility="Auto" Focusable="False">
+        <StackPanel>
+            <ItemsControl x:Name="Messages" Focusable="False">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <Border x:Name="Row" Margin="0,12,0,0" Padding="16,10" CornerRadius="8" BorderThickness="1"
+                                BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" Background="{DynamicResource CardBackgroundFillColorDefaultBrush}">
+                            <DockPanel>
+                                <TextBlock x:Name="Icon" Text="&#xE946;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="16" Margin="0,2,12,0"
+                                           Foreground="{DynamicResource TextFillColorPrimaryBrush}"/>
+                                <Button x:Name="CloseButton" DockPanel.Dock="Right" Content="Chiudi" VerticalAlignment="Center" Margin="12,0,0,0" Click="Dismiss_Click"/>
+                                <TextBlock TextWrapping="Wrap" VerticalAlignment="Center" AutomationProperties.LiveSetting="Assertive" Loaded="Message_Loaded"
+                                           ><Run FontWeight="SemiBold" Text="{Binding Title, Mode=OneWay}"/> <Run Text="{Binding Text, Mode=OneWay}"/></TextBlock>
+                            </DockPanel>
+                        </Border>
+                        <DataTemplate.Triggers>
+                            <DataTrigger Binding="{Binding Kind}" Value="Errore">
+                                <Setter TargetName="Icon" Property="Text" Value="&#xE783;"/>
+                                <Setter TargetName="Icon" Property="Foreground" Value="{DynamicResource SystemFillColorCriticalBrush}"/>
+                                <Setter TargetName="Row" Property="Background" Value="{DynamicResource SystemFillColorCriticalBackgroundBrush}"/>
+                                <Setter TargetName="CloseButton" Property="Visibility" Value="Collapsed"/>
+                            </DataTrigger>
+                            <DataTrigger Binding="{Binding Kind}" Value="Avviso">
+                                <Setter TargetName="Icon" Property="Text" Value="&#xE7BA;"/>
+                                <Setter TargetName="Icon" Property="Foreground" Value="{DynamicResource SystemFillColorCautionBrush}"/>
+                                <Setter TargetName="Row" Property="Background" Value="{DynamicResource SystemFillColorCautionBackgroundBrush}"/>
+                                <Setter TargetName="CloseButton" Property="Visibility" Value="Collapsed"/>
+                            </DataTrigger>
+                        </DataTemplate.Triggers>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <Button x:Name="NeutralButton" Content="Riporta questo monitor ai valori neutri" Margin="0,8,0,0" Visibility="Collapsed" Click="Neutral_Click"/>
+        </StackPanel>
+        </ScrollViewer>
+
+        <!-- Altezza fissa: la conferma appare e sparisce senza spostare nulla. -->
+        <Border DockPanel.Dock="Bottom" Height="36" Padding="20,0" BorderThickness="0,1,0,0" BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}">
+            <StackPanel x:Name="Confirmation" Orientation="Horizontal" VerticalAlignment="Center" Visibility="Hidden">
+                <TextBlock Text="&#xE73E;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" VerticalAlignment="Center" Margin="0,0,8,0" Foreground="{DynamicResource SystemFillColorSuccessBrush}"/>
+                <TextBlock x:Name="ConfirmText" AutomationProperties.LiveSetting="Polite"/>
+            </StackPanel>
+        </Border>
+
         <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
         <StackPanel Margin="16,0,16,16" MaxWidth="1200">
-            <Border x:Name="WarningCard" Margin="0,12,0,0" Padding="16,12" CornerRadius="8" Visibility="Collapsed"
-                    Background="{DynamicResource SystemFillColorCautionBackgroundBrush}">
-                <StackPanel>
-                    <TextBlock x:Name="WarningText" TextWrapping="Wrap" AutomationProperties.LiveSetting="Assertive"/>
-                    <Button x:Name="NeutralButton" Content="Riporta questo monitor ai valori neutri" Margin="0,10,0,0" Visibility="Collapsed" Click="Neutral_Click"/>
-                </StackPanel>
-            </Border>
 
             <Grid Margin="0,12,0,0">
                 <Grid.ColumnDefinitions>
@@ -141,8 +187,7 @@
                             </UniformGrid>
                             <Label Content="Nome nuovo preset" Target="{Binding ElementName=NameBox}" Padding="0,14,0,4"/>
                             <TextBox x:Name="NameBox" MaxLength="40" TextChanged="Name_Changed"/>
-                            <TextBlock x:Name="NameErrorText" FontSize="12" TextWrapping="Wrap" Margin="0,4,0,0" Foreground="{DynamicResource SystemFillColorCriticalBrush}"
-                                       Visibility="Collapsed" AutomationProperties.LiveSetting="Assertive"/>
+                            <TextBlock x:Name="NameErrorText" Style="{StaticResource FieldError}"/>
                             <Button x:Name="SaveNewButton" Content="Salva come nuovo" HorizontalAlignment="Stretch" Margin="0,6,0,0" Click="SaveNew_Click"/>
                         </StackPanel>
                     </Border>
@@ -171,8 +216,10 @@
                             <TextBlock Style="{StaticResource Heading}" Text="Gioco e tasto rapido"/>
                             <Label Content="Processo del gioco" Target="{Binding ElementName=GameBox}" Padding="0,0,0,4"/>
                             <TextBox x:Name="GameBox" LostFocus="Game_LostFocus"/>
+                            <TextBlock x:Name="GameErrorText" Style="{StaticResource FieldError}"/>
                             <Label Content="Tasto rapido on/off (clicca e premi la combinazione)" Target="{Binding ElementName=HotkeyBox}" Padding="0,14,0,4"/>
                             <TextBox x:Name="HotkeyBox" IsReadOnly="True" PreviewKeyDown="Hotkey_KeyDown"/>
+                            <TextBlock x:Name="HotkeyErrorText" Style="{StaticResource FieldError}"/>
                         </StackPanel>
                     </Border>
 

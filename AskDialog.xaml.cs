@@ -28,6 +28,7 @@ public partial class AskDialog : Window
         if (nameError?.Invoke(NameBox.Text) is { } error)
         {
             ErrorText.Text = error;
+            ErrorText.Announce();
             NameBox.Focus();
             return;
         }
