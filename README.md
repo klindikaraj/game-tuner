@@ -7,19 +7,22 @@ A small Windows 11 app (C# / WPF) that applies a color preset while a chosen gam
 ## What it does
 
 - Adjusts saturation, brightness, contrast, gamma and warmth.
-- Saves presets as JSON and toggles with a global hotkey (default Ctrl+Alt+F10).
+- Shows a before/after preview with a draggable divider, using a scene drawn by the app.
+- Saves presets as JSON, asks before discarding unsaved changes and keeps a protected neutral preset.
+- Toggles with a global hotkey (default Ctrl+Alt+F10).
+- Lets you type the game process name or pick it from the open apps.
 - Restores the original colors on alt-tab, when the game or the app closes, and on the next launch after a crash.
-- Offers a 10-second preview on the desktop.
+- Offers a 10-second test on the real screen.
 - Refuses to apply colors while Crosshair Patch is running.
 
-It does not read or modify the game's files or memory, inject code, install hooks or simulate input. It only checks the foreground window and the system process list.
+It does not read or modify the game's files or memory, inject code, install hooks or simulate input. It only checks the foreground window, the system process list and, when you open the app picker, the titles of visible windows.
 
 ## Technical notes
 
 - **Saturation:** NVIDIA Digital Vibrance through undocumented NVAPI functions. If a call fails, saturation is reported as unavailable and the other controls keep working.
 - **Brightness, contrast, gamma, warmth:** combined into one curve and set with `SetDeviceGammaRamp`. Each write is read back to confirm it.
 - **Crash recovery:** the original values are written to disk before the first change. A pending backup is restored first, is never overwritten with current values, and is deleted only after the restore has been verified.
-- **Self-test:** `--selftest` checks backup, restore, blocking and curve logic against a simulated display, without touching the real one.
+- **Self-test:** `--selftest` checks backup, restore, blocking, curve, preset, preview and input logic against a simulated display, without touching the real one.
 
 ## Build
 
@@ -40,6 +43,9 @@ The published executable needs the .NET 10 Desktop Runtime.
 - If the app is force-closed, colors stay changed until it is opened again.
 - Windows rejects very extreme curves; the app shows a warning when that happens.
 - With HDR on, only saturation is applied.
+- The preview is approximate: the saturation effect is an estimate and may differ from the driver.
+- Unsaved preset changes are lost if Windows shuts down, because restoring the colors comes first.
+- Microsoft Store apps may all appear as `ApplicationFrameHost` in the app picker.
 - Night light can interfere with warmth and gamma, and the app cannot detect it reliably.
 - Behavior in exclusive fullscreen has not been verified.
 - Tested on one PC only (RTX 3060, one SDR monitor).
