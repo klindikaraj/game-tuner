@@ -175,7 +175,7 @@ public partial class MainWindow : Window
             : testing ? $"Prova in corso, ripristino tra {Math.Ceiling((testUntil - DateTime.UtcNow).TotalSeconds):0} s"
             : active ? "Colori attivi"
             : settings.Enabled ? $"In attesa di {settings.GameProcess}"
-            : "Spento";
+            : "Spento: accendi l'interruttore per usare i colori nel gioco";
         StatusDot.Fill = blocked != null || failed ? Brushes.OrangeRed : active ? Brushes.MediumSeaGreen : settings.Enabled ? Brushes.Goldenrod : Brushes.Gray;
         ShowPreview(active && engine.ActiveMonitor == Display.MonitorOf(hwnd));
         TestButton.Content = testing ? "Ferma prova" : "Prova 10 secondi";

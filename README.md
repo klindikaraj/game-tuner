@@ -15,7 +15,7 @@ A small Windows 11 app (C# / WPF) that applies a color preset while a chosen gam
 - Offers a 10-second test on the real screen.
 - Refuses to apply colors while Crosshair Patch is running.
 
-It does not read or modify the game's files or memory, inject code, install hooks or simulate input. It only checks the foreground window, the system process list and, when you open the app picker, the titles of visible windows.
+It does not read or modify the game's files or memory, inject code, install hooks or simulate input. While running, it only checks which window is in the foreground and the system process list (process names and IDs). The list of open windows and their titles is read only when you press "Scegli tra le app aperte" (pick from the open apps), and the titles are never saved.
 
 ## Technical notes
 
