@@ -10,6 +10,7 @@
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <!-- WPF0001: il tema Windows 11 (ThemeMode) è ancora marcato sperimentale -->
     <NoWarn>$(NoWarn);WPF0001</NoWarn>
+    <ApplicationIcon>GameTuner.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
   </PropertyGroup>
 </Project>

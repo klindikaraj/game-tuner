@@ -33,13 +33,44 @@
             <Setter Property="Visibility" Value="Collapsed"/>
             <Setter Property="AutomationProperties.LiveSetting" Value="Assertive"/>
         </Style>
+        <!-- Resta una CheckBox: tastiera e lettore di schermo funzionano come sempre, cambia solo l'aspetto. -->
+        <Style x:Key="Switch" TargetType="CheckBox" BasedOn="{StaticResource {x:Type CheckBox}}">
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="CheckBox">
+                        <StackPanel Orientation="Horizontal" Background="Transparent">
+                            <ContentPresenter VerticalAlignment="Center" Margin="0,0,12,0"/>
+                            <Border x:Name="Track" Width="44" Height="22" CornerRadius="11" BorderThickness="1.5" VerticalAlignment="Center"
+                                    BorderBrush="{DynamicResource TextFillColorPrimaryBrush}" Background="Transparent">
+                                <Ellipse x:Name="Knob" Width="12" Height="12" Margin="4,0" HorizontalAlignment="Left" Fill="{DynamicResource TextFillColorPrimaryBrush}"/>
+                            </Border>
+                            <TextBlock x:Name="State" Text="Spento" Width="48" Margin="10,0,0,0" VerticalAlignment="Center" FontWeight="SemiBold"/>
+                        </StackPanel>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Knob" Property="Width" Value="14"/>
+                                <Setter TargetName="Knob" Property="Height" Value="14"/>
+                                <Setter TargetName="Knob" Property="Margin" Value="3,0"/>
+                            </Trigger>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="Track" Property="Background" Value="{DynamicResource AccentFillColorDefaultBrush}"/>
+                                <Setter TargetName="Track" Property="BorderBrush" Value="{DynamicResource AccentFillColorDefaultBrush}"/>
+                                <Setter TargetName="Knob" Property="HorizontalAlignment" Value="Right"/>
+                                <Setter TargetName="Knob" Property="Fill" Value="{DynamicResource TextOnAccentFillColorPrimaryBrush}"/>
+                                <Setter TargetName="State" Property="Text" Value="Attivo"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
     </Window.Resources>
 
     <DockPanel>
         <Border DockPanel.Dock="Top" Style="{StaticResource Card}" Margin="16,12,16,0" Padding="16,12">
             <DockPanel>
-                <CheckBox x:Name="EnabledBox" DockPanel.Dock="Right" VerticalAlignment="Center" Click="Enabled_Click"
-                          Content="Attiva col gioco in primo piano"/>
+                <CheckBox x:Name="EnabledBox" DockPanel.Dock="Right" VerticalAlignment="Center" Click="Enabled_Click" Style="{StaticResource Switch}"
+                          Content="Applica col gioco in primo piano" AutomationProperties.Name="Applica col gioco in primo piano"/>
                 <Ellipse x:Name="StatusDot" Width="12" Height="12" Margin="0,0,12,0" VerticalAlignment="Center"/>
                 <TextBlock x:Name="StatusText" FontSize="17" FontWeight="SemiBold" TextWrapping="Wrap" VerticalAlignment="Center"
                            Margin="0,0,16,0" AutomationProperties.LiveSetting="Polite"/>
