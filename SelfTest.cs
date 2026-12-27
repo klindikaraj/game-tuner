@@ -203,6 +203,12 @@ static class SelfTest
         Check("anteprima: usa la stessa curva dello schermo", SameRgb(Preview.Apply(pixel, Vivid, null, true),
             [(byte)Math.Round(ramp[512 + 64] / 257.0), (byte)Math.Round(ramp[256 + 128] / 257.0), (byte)Math.Round(ramp[192] / 257.0), 0]));
 
+        bool Reads(string text, double expected, int decimals = 2) => SliderRow.Parse(text, -100, 100, decimals, out var v) == null && v == expected;
+        bool Refuses(string text, int decimals = 2) => SliderRow.Parse(text, -100, 100, decimals, out _) != null;
+        Check("numeri: virgola, punto, segno, percentuale", Reads("1,05", 1.05) && Reads(" 1.05 ", 1.05) && Reads("-20", -20, 0) && Reads("35 %", 35, 0) && Reads("100", 100, 0));
+        Check("numeri: rifiuta testo, vuoto, fuori limite, decimali non ammessi",
+            Refuses("abc") && Refuses("") && Refuses("100,01") && Refuses("-101") && Refuses("1,5", 0) && Refuses("1.000,5") && Refuses("NaN") && Refuses("1e1"));
+
         Console.WriteLine(failures == 0 ? "Tutti i controlli superati." : $"{failures} controlli falliti.");
         return failures == 0 ? 0 : 1;
     }

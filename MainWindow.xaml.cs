@@ -138,9 +138,9 @@ public partial class MainWindow : Window
         QueuePreview();
 
         SaturationSlider.IsEnabled = dvc != null;
-        if (dvc != null && (SaturationSlider.Minimum != dvc.Min || SaturationSlider.Maximum != dvc.Max))
+        if (dvc != null && (SaturationSlider.Minimum != dvc.Min || SaturationSlider.Maximum != dvc.Max || SaturationSlider.Normal != dvc.Default))
         {
-            (SaturationSlider.Minimum, SaturationSlider.Maximum) = (dvc.Min, dvc.Max);
+            (SaturationSlider.Minimum, SaturationSlider.Maximum, SaturationSlider.Normal) = (dvc.Min, dvc.Max, dvc.Default);
             if (!IsDirty) baseline = Current; // un valore limitato dal driver non è una modifica dell'utente
             UpdateDirty();
         }
@@ -210,6 +210,13 @@ public partial class MainWindow : Window
         last = engine.ForceNeutral(id);
         retryAt = default;
         Tick();
+    }
+
+    SliderRow[] Rows => [SaturationSlider, BrightnessSlider, ContrastSlider, GammaSlider, WarmthSlider];
+
+    void Reset_Click(object s, RoutedEventArgs e)
+    {
+        foreach (var row in Rows) row.Reset();
     }
 
     void Slider_Changed(object s, RoutedPropertyChangedEventArgs<double> e)
@@ -423,6 +430,7 @@ public partial class MainWindow : Window
         testUntil = default;
         engine.Restore();
         CommitGame();
+        foreach (var row in Rows) row.Commit(); // chiudere con la X non toglie il focus alla casella
         if (!ending && !ResolveUnsaved() && !ending)
         {
             e.Cancel = true;

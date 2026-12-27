@@ -1,0 +1,19 @@
+<UserControl x:Class="GameTuner.SliderRow"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Focusable="False">
+    <StackPanel Margin="0,0,0,2">
+        <DockPanel>
+            <TextBox x:Name="Box" DockPanel.Dock="Right" Width="88" MaxLength="8" LostKeyboardFocus="Box_LostFocus" PreviewKeyDown="Box_KeyDown"/>
+            <Label x:Name="Caption" Target="{Binding ElementName=Box}" Padding="0" VerticalAlignment="Center"/>
+        </DockPanel>
+        <Slider x:Name="Bar" IsSnapToTickEnabled="True" ValueChanged="Bar_Changed" MouseDoubleClick="Bar_DoubleClick"
+                ToolTip="Doppio clic per tornare al valore normale"/>
+        <!-- Segno sul valore normale: le due colonne lo dividono in proporzione, i margini sono mezza maniglia. -->
+        <Grid Margin="11,-6,11,0" Height="7" IsHitTestVisible="False">
+            <Grid.ColumnDefinitions><ColumnDefinition x:Name="Below"/><ColumnDefinition x:Name="Above"/></Grid.ColumnDefinitions>
+            <Rectangle Width="2" HorizontalAlignment="Right" Margin="0,0,-1,0" Fill="{DynamicResource TextFillColorPrimaryBrush}"/>
+        </Grid>
+        <TextBlock x:Name="ErrorText" FontSize="12" TextWrapping="Wrap" Visibility="Collapsed" Foreground="{DynamicResource SystemFillColorCriticalBrush}"
+                   AutomationProperties.LiveSetting="Assertive"/>
+    </StackPanel>
+</UserControl>
