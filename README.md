@@ -61,7 +61,6 @@ Do not delete `%LOCALAPPDATA%\GameTuner\ripristino.json`: it holds the original 
 ## Credits and disclaimer
 
 - [NvAPIWrapper](https://github.com/falahati/NvAPIWrapper) was consulted for the Digital Vibrance function IDs and struct layout. No code was copied from it.
-- Developed with the help of [Claude Code](https://claude.com/claude-code).
 - Not affiliated with or endorsed by Kefir or NVIDIA. Names and trademarks belong to their owners.
 
 ## License
