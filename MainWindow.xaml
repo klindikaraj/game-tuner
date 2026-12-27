@@ -1,0 +1,130 @@
+<Window x:Class="GameTuner.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Game Tuner" Width="900" Height="760" MinWidth="780" MinHeight="560"
+        WindowStartupLocation="CenterScreen">
+    <Window.Resources>
+        <Style x:Key="Card" TargetType="Border">
+            <Setter Property="Background" Value="{DynamicResource CardBackgroundFillColorDefaultBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource CardStrokeColorDefaultBrush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="8"/>
+            <Setter Property="Padding" Value="16"/>
+        </Style>
+        <Style x:Key="Heading" TargetType="TextBlock">
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="FontSize" Value="15"/>
+            <Setter Property="Margin" Value="0,0,0,10"/>
+        </Style>
+        <Style x:Key="Hint" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
+            <Setter Property="FontSize" Value="12"/>
+        </Style>
+        <Style x:Key="Value" TargetType="TextBlock">
+            <Setter Property="HorizontalAlignment" Value="Right"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+        </Style>
+    </Window.Resources>
+
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel Margin="20">
+
+            <Border Style="{StaticResource Card}">
+                <DockPanel>
+                    <CheckBox x:Name="EnabledBox" DockPanel.Dock="Right" VerticalAlignment="Center" Click="Enabled_Click"
+                              Content="Attiva col gioco in primo piano"/>
+                    <Ellipse x:Name="StatusDot" Width="12" Height="12" Margin="0,0,12,0" VerticalAlignment="Center"/>
+                    <TextBlock x:Name="StatusText" FontSize="17" FontWeight="SemiBold" TextWrapping="Wrap" VerticalAlignment="Center"
+                               Margin="0,0,16,0" AutomationProperties.LiveSetting="Polite"/>
+                </DockPanel>
+            </Border>
+
+            <Border x:Name="WarningCard" Margin="0,12,0,0" Padding="16,12" CornerRadius="8" Visibility="Collapsed"
+                    Background="{DynamicResource SystemFillColorCautionBackgroundBrush}">
+                <StackPanel>
+                    <TextBlock x:Name="WarningText" TextWrapping="Wrap" AutomationProperties.LiveSetting="Assertive"/>
+                    <Button x:Name="NeutralButton" Content="Riporta questo monitor ai valori neutri" Margin="0,10,0,0" Visibility="Collapsed" Click="Neutral_Click"/>
+                </StackPanel>
+            </Border>
+
+            <Grid Margin="0,12,0,0">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="260"/>
+                    <ColumnDefinition Width="12"/>
+                    <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
+
+                <Border Style="{StaticResource Card}">
+                    <StackPanel>
+                        <TextBlock Style="{StaticResource Heading}" Text="Preset"/>
+                        <ListBox x:Name="PresetList" DisplayMemberPath="Name" Height="170" SelectionChanged="Preset_Selected" AutomationProperties.Name="Elenco preset"/>
+                        <Button Content="Salva modifiche" HorizontalAlignment="Stretch" Margin="0,10,0,0" Click="Save_Click"/>
+                        <Button Content="Elimina" HorizontalAlignment="Stretch" Margin="0,6,0,0" Click="Delete_Click"/>
+                        <Label Content="Nome nuovo preset" Target="{Binding ElementName=NameBox}" Padding="0,14,0,4"/>
+                        <TextBox x:Name="NameBox" MaxLength="40"/>
+                        <Button Content="Salva come nuovo" HorizontalAlignment="Stretch" Margin="0,6,0,0" Click="SaveNew_Click"/>
+                    </StackPanel>
+                </Border>
+
+                <Border Grid.Column="2" Style="{StaticResource Card}">
+                    <StackPanel>
+                        <TextBlock Style="{StaticResource Heading}" Text="Colori"/>
+
+                        <Grid><TextBlock Text="Saturazione"/><TextBlock Style="{StaticResource Value}" Text="{Binding Value, ElementName=SaturationSlider}"/></Grid>
+                        <Slider x:Name="SaturationSlider" Maximum="100" TickFrequency="1" IsSnapToTickEnabled="True" ValueChanged="Slider_Changed" AutomationProperties.Name="Saturazione"/>
+                        <Grid><TextBlock Text="Luminosità"/><TextBlock Style="{StaticResource Value}" Text="{Binding Value, ElementName=BrightnessSlider}"/></Grid>
+                        <Slider x:Name="BrightnessSlider" Minimum="-50" Maximum="50" TickFrequency="1" IsSnapToTickEnabled="True" ValueChanged="Slider_Changed" AutomationProperties.Name="Luminosità"/>
+                        <Grid><TextBlock Text="Contrasto"/><TextBlock Style="{StaticResource Value}" Text="{Binding Value, ElementName=ContrastSlider, StringFormat={}{0}%}"/></Grid>
+                        <Slider x:Name="ContrastSlider" Minimum="50" Maximum="150" TickFrequency="1" IsSnapToTickEnabled="True" ValueChanged="Slider_Changed" AutomationProperties.Name="Contrasto"/>
+                        <Grid><TextBlock Text="Gamma"/><TextBlock Style="{StaticResource Value}" Text="{Binding Value, ElementName=GammaSlider, StringFormat={}{0:0.00}}"/></Grid>
+                        <Slider x:Name="GammaSlider" Minimum="0.5" Maximum="2" SmallChange="0.05" LargeChange="0.1" TickFrequency="0.05" IsSnapToTickEnabled="True" ValueChanged="Slider_Changed" AutomationProperties.Name="Gamma"/>
+                        <Grid><TextBlock Text="Calore"/><TextBlock Style="{StaticResource Value}" Text="{Binding Value, ElementName=WarmthSlider}"/></Grid>
+                        <Slider x:Name="WarmthSlider" Minimum="-100" Maximum="100" TickFrequency="1" IsSnapToTickEnabled="True" ValueChanged="Slider_Changed" AutomationProperties.Name="Calore"/>
+
+                        <DockPanel Margin="0,8,0,0">
+                            <Border DockPanel.Dock="Left" Width="150" Height="110" CornerRadius="4" BorderThickness="1"
+                                    BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" AutomationProperties.Name="Anteprima della curva colore">
+                                <Viewbox Stretch="Fill" Margin="6">
+                                    <Canvas Width="255" Height="255">
+                                        <Line X1="0" Y1="255" X2="255" Y2="0" StrokeThickness="2" StrokeDashArray="3 3" Stroke="{DynamicResource TextFillColorTertiaryBrush}"/>
+                                        <Polyline x:Name="CurveB" StrokeThickness="4" Stroke="#3D8BFF"/>
+                                        <Polyline x:Name="CurveG" StrokeThickness="4" Stroke="#35B56A"/>
+                                        <Polyline x:Name="CurveR" StrokeThickness="4" Stroke="#F0524F"/>
+                                    </Canvas>
+                                </Viewbox>
+                            </Border>
+                            <StackPanel Margin="16,0,0,0" VerticalAlignment="Center">
+                                <Button x:Name="TestButton" Content="Prova 10 secondi" Style="{DynamicResource AccentButtonStyle}" HorizontalAlignment="Left" Click="Test_Click"/>
+                                <TextBlock Style="{StaticResource Hint}" Margin="0,8,0,0"
+                                           Text="Applica i valori a questo monitor e li ripristina da sola. Durante la prova puoi muovere i cursori."/>
+                            </StackPanel>
+                        </DockPanel>
+                    </StackPanel>
+                </Border>
+            </Grid>
+
+            <Border Style="{StaticResource Card}" Margin="0,12,0,0">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition/>
+                        <ColumnDefinition Width="20"/>
+                        <ColumnDefinition/>
+                    </Grid.ColumnDefinitions>
+                    <StackPanel>
+                        <Label Content="Processo del gioco" Target="{Binding ElementName=GameBox}" Padding="0,0,0,4"/>
+                        <TextBox x:Name="GameBox" LostFocus="Game_LostFocus"/>
+                    </StackPanel>
+                    <StackPanel Grid.Column="2">
+                        <Label Content="Tasto rapido on/off (clicca e premi la combinazione)" Target="{Binding ElementName=HotkeyBox}" Padding="0,0,0,4"/>
+                        <TextBox x:Name="HotkeyBox" IsReadOnly="True" PreviewKeyDown="Hotkey_KeyDown"/>
+                    </StackPanel>
+                </Grid>
+            </Border>
+
+            <TextBlock Style="{StaticResource Hint}" Margin="4,14,4,0"
+                       Text="Se la Luce notturna è attiva, può alterare o annullare calore e gamma. Disattivala mentre usi Game Tuner."/>
+            <TextBlock x:Name="MonitorText" Style="{StaticResource Hint}" Margin="4,4,4,0"/>
+        </StackPanel>
+    </ScrollViewer>
+</Window>
