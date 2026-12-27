@@ -217,7 +217,7 @@
                                 <Button x:Name="DeleteButton" Content="Elimina" HorizontalAlignment="Stretch" Margin="0,0,8,0" Click="Delete_Click"/>
                             </UniformGrid>
                             <Label Content="Nome nuovo preset" Target="{Binding ElementName=NameBox}" Padding="0,14,0,4"/>
-                            <TextBox x:Name="NameBox" MaxLength="40" TextChanged="Name_Changed"/>
+                            <TextBox x:Name="NameBox" AutomationProperties.Name="Nome nuovo preset" MaxLength="40" TextChanged="Name_Changed"/>
                             <TextBlock x:Name="NameErrorText" Style="{StaticResource FieldError}"/>
                             <Button x:Name="SaveNewButton" Content="Salva come nuovo" HorizontalAlignment="Stretch" Margin="0,6,0,0" Click="SaveNew_Click"/>
                         </StackPanel>
@@ -246,11 +246,11 @@
                         <StackPanel>
                             <TextBlock Style="{StaticResource Heading}" Text="Gioco e tasto rapido"/>
                             <Label Content="Processo del gioco" Target="{Binding ElementName=GameBox}" Padding="0,0,0,4"/>
-                            <TextBox x:Name="GameBox" LostFocus="Game_LostFocus"/>
+                            <TextBox x:Name="GameBox" AutomationProperties.Name="Processo del gioco" LostFocus="Game_LostFocus"/>
                             <Button x:Name="PickButton" Content="Scegli tra le app aperte" Margin="0,8,0,0" Click="Pick_Click"/>
                             <TextBlock x:Name="GameErrorText" Style="{StaticResource FieldError}"/>
                             <Label Content="Tasto rapido on/off (clicca e premi la combinazione)" Target="{Binding ElementName=HotkeyBox}" Padding="0,14,0,4"/>
-                            <TextBox x:Name="HotkeyBox" IsReadOnly="True" PreviewKeyDown="Hotkey_KeyDown"/>
+                            <TextBox x:Name="HotkeyBox" AutomationProperties.Name="Tasto rapido on/off" IsReadOnly="True" PreviewKeyDown="Hotkey_KeyDown"/>
                             <TextBlock x:Name="HotkeyErrorText" Style="{StaticResource FieldError}"/>
                         </StackPanel>
                     </Border>
