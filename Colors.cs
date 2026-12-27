@@ -217,6 +217,38 @@ sealed class Settings
         return s;
     }
 
+    static bool IsNeutral(string? name) => string.Equals(name?.Trim(), Preset.Neutral.Name, StringComparison.CurrentCultureIgnoreCase);
+    bool Taken(string name) => Presets.Any(p => p.Name.Trim().Equals(name, StringComparison.CurrentCultureIgnoreCase));
+
+    /// <summary>Motivo per cui il nome non va bene per un nuovo preset, oppure null.</summary>
+    public string? NameError(string name)
+    {
+        name = name.Trim();
+        return name == "" ? "Scrivi un nome per il nuovo preset."
+            : IsNeutral(name) ? "\"Neutro\" è riservato: scegli un altro nome."
+            : Taken(name) ? $"Esiste già un preset \"{name}\": scegli un altro nome."
+            : null;
+    }
+
+    /// <summary>Riporta "Neutro" al primo posto coi valori normali. Un "Neutro" modificato resta, con un altro nome.</summary>
+    public string? ProtectNeutral()
+    {
+        var wasSelected = IsNeutral(SelectedPreset);
+        var renamed = new List<string>();
+        for (var i = 0; i < Presets.Count; i++)
+        {
+            if (!IsNeutral(Presets[i].Name) || Presets[i] with { Name = Preset.Neutral.Name } == Preset.Neutral) continue;
+            var name = "Neutro personalizzato";
+            for (var n = 2; Taken(name); n++) name = $"Neutro personalizzato {n}";
+            Presets[i] = Presets[i] with { Name = name };
+            renamed.Add(name);
+        }
+        Presets.RemoveAll(p => IsNeutral(p.Name));
+        Presets.Insert(0, Preset.Neutral);
+        if (wasSelected) SelectedPreset = renamed.FirstOrDefault() ?? Preset.Neutral.Name;
+        return renamed.Count == 0 ? null : $"\"Neutro\" ora è protetto. La tua versione modificata è salvata come \"{string.Join("\", \"", renamed)}\".";
+    }
+
     public void Save(string dir)
     {
         Directory.CreateDirectory(dir);

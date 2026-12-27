@@ -170,6 +170,26 @@ static class SelfTest
                 Settings.Load(dir, out var w2).Presets.Count == 2 && w2 != null && Directory.GetFiles(dir, "impostazioni-illeggibili-*").Length == 1);
         });
 
+        Settings Migrated(string selected, out string? notice, params Preset[] presets)
+        {
+            var s = new Settings { SelectedPreset = selected, Presets = [.. presets] };
+            notice = s.ProtectNeutral();
+            return s;
+        }
+        var edited = Preset.Neutral with { Saturation = 70 };
+        var m = Migrated("Neutro", out var note, Preset.Neutral, Vivid);
+        Check("Neutro intatto: nessun cambiamento", note == null && m.SelectedPreset == "Neutro" && m.Presets.SequenceEqual([Preset.Neutral, Vivid]));
+        m = Migrated("Neutro", out note, Vivid, edited);
+        Check("Neutro modificato: rinominato, ancora selezionato, valori conservati", note != null && m.SelectedPreset == "Neutro personalizzato"
+            && m.Presets.SequenceEqual([Preset.Neutral, Vivid, edited with { Name = "Neutro personalizzato" }]));
+        Check("  seconda apertura: nessun altro cambiamento", m.ProtectNeutral() == null && m.Presets.Count == 3 && m.SelectedPreset == "Neutro personalizzato");
+        m = Migrated("Vivido", out note, Vivid);
+        Check("Neutro mancante: ricreato, selezione invariata", note == null && m.SelectedPreset == "Vivido" && m.Presets.SequenceEqual([Preset.Neutral, Vivid]));
+        var taken = Vivid with { Name = "neutro PERSONALIZZATO" };
+        m = Migrated("Vivido", out _, edited with { Name = "neutro" }, taken, Vivid);
+        Check("nome già occupato: numero aggiunto, nessun preset perso", m.Presets.SequenceEqual([Preset.Neutral, edited with { Name = "Neutro personalizzato 2" }, taken, Vivid]));
+        Check("nomi non validi: vuoto, riservato, doppio", m.NameError("  ") != null && m.NameError(" NEUTRO ") != null && m.NameError("vivido") != null && m.NameError("Nuovo") == null);
+
         Console.WriteLine(failures == 0 ? "Tutti i controlli superati." : $"{failures} controlli falliti.");
         return failures == 0 ? 0 : 1;
     }
