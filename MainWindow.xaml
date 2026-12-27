@@ -103,19 +103,6 @@
                                 </Grid>
                             </Viewbox>
                             <TextBlock x:Name="PreviewNote" Style="{StaticResource Hint}" Margin="0,8,0,0" MinHeight="34"/>
-                            <Expander Header="Curva colore" Margin="0,8,0,0">
-                                <StackPanel>
-                                    <Viewbox Height="150" HorizontalAlignment="Left">
-                                        <Canvas Width="255" Height="255" Margin="4" AutomationProperties.Name="Curva dei canali rosso, verde e blu">
-                                            <Line X1="0" Y1="255" X2="255" Y2="0" StrokeThickness="2" StrokeDashArray="3 3" Stroke="{DynamicResource TextFillColorSecondaryBrush}"/>
-                                            <Polyline x:Name="CurveB" StrokeThickness="4" Stroke="#3D8BFF"/>
-                                            <Polyline x:Name="CurveG" StrokeThickness="4" Stroke="#2A9D5A"/>
-                                            <Polyline x:Name="CurveR" StrokeThickness="4" Stroke="#F0524F"/>
-                                        </Canvas>
-                                    </Viewbox>
-                                    <TextBlock Style="{StaticResource Hint}" Margin="0,8,0,0" Text="Canali rosso, verde e blu inviati allo schermo. La linea tratteggiata è la curva normale."/>
-                                </StackPanel>
-                            </Expander>
                         </StackPanel>
                     </Border>
 
@@ -150,9 +137,11 @@
                                     </DataTemplate>
                                 </ListBox.ItemTemplate>
                             </ListBox>
-                            <TextBlock x:Name="PresetHint" Style="{StaticResource Hint}" Margin="0,8,0,0" MinHeight="48" AutomationProperties.LiveSetting="Polite"/>
-                            <Button x:Name="SaveButton" Content="Salva modifiche" HorizontalAlignment="Stretch" Margin="0,4,0,0" Click="Save_Click"/>
-                            <Button x:Name="DeleteButton" Content="Elimina" HorizontalAlignment="Stretch" Margin="0,6,0,0" Click="Delete_Click"/>
+                            <TextBlock x:Name="PresetHint" Style="{StaticResource Hint}" Margin="0,8,0,0" MinHeight="16" AutomationProperties.LiveSetting="Polite"/>
+                            <UniformGrid Columns="2" Margin="0,8,-8,0">
+                                <Button x:Name="SaveButton" Content="Salva modifiche" HorizontalAlignment="Stretch" Margin="0,0,8,0" Click="Save_Click"/>
+                                <Button x:Name="DeleteButton" Content="Elimina" HorizontalAlignment="Stretch" Margin="0,0,8,0" Click="Delete_Click"/>
+                            </UniformGrid>
                             <Label Content="Nome nuovo preset" Target="{Binding ElementName=NameBox}" Padding="0,14,0,4"/>
                             <TextBox x:Name="NameBox" MaxLength="40" TextChanged="Name_Changed"/>
                             <TextBlock x:Name="NameErrorText" FontSize="12" TextWrapping="Wrap" Margin="0,4,0,0" Foreground="{DynamicResource SystemFillColorCriticalBrush}"
@@ -191,6 +180,20 @@
                             <TextBox x:Name="HotkeyBox" IsReadOnly="True" PreviewKeyDown="Hotkey_KeyDown"/>
                         </StackPanel>
                     </Border>
+
+                    <Expander Header="Curva colore" Margin="0,12,0,0">
+                        <StackPanel>
+                            <Viewbox Height="150" HorizontalAlignment="Left">
+                                <Canvas Width="255" Height="255" Margin="4" AutomationProperties.Name="Curva dei canali rosso, verde e blu">
+                                    <Line X1="0" Y1="255" X2="255" Y2="0" StrokeThickness="2" StrokeDashArray="3 3" Stroke="{DynamicResource TextFillColorSecondaryBrush}"/>
+                                    <Polyline x:Name="CurveB" StrokeThickness="4" Stroke="#3D8BFF"/>
+                                    <Polyline x:Name="CurveG" StrokeThickness="4" Stroke="#2A9D5A"/>
+                                    <Polyline x:Name="CurveR" StrokeThickness="4" Stroke="#F0524F"/>
+                                </Canvas>
+                            </Viewbox>
+                            <TextBlock Style="{StaticResource Hint}" Margin="0,8,0,0" Text="Canali rosso, verde e blu inviati allo schermo. La linea tratteggiata è la curva normale."/>
+                        </StackPanel>
+                    </Expander>
                 </StackPanel>
             </Grid>
 

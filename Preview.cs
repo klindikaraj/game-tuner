@@ -90,10 +90,10 @@ static class Preview
             Box(C(0x14181C), 72, 176, 40, 4); Box(C(0x182028), 78, 158, 8, 18); Box(C(0x2A1618), 90, 162, 9, 14); Box(C(0x15221A), 102, 166, 7, 10);
             Dot(C(0x201C1A), 92, 222, 15, 17);
 
-            // Scala di grigi e campioni di colore
-            for (var i = 0; i < 12; i++) { var v = (byte)(i * 255 / 11); Box(new SolidColorBrush(Color.FromRgb(v, v, v)), i * 20, 240, 20.5, 30); }
+            // Scala di grigi e campioni, a tutta larghezza: confrontabili ai due lati del divisore
+            for (var i = 0; i < 12; i++) { var v = (byte)(i * 255 / 11); Box(new SolidColorBrush(Color.FromRgb(v, v, v)), i * 40, 234, 40.5, 18); }
             uint[] chips = [0xB23A3A, 0xD98236, 0xD9C24A, 0x4E9A4E, 0x3F9C9C, 0x3C62B0, 0x7A4FA3, 0xC25B8E];
-            for (var i = 0; i < 8; i++) Box(C(chips[i]), 240 + i * 30, 240, 30.5, 30);
+            for (var i = 0; i < 8; i++) Box(C(chips[i]), i * 60, 252, 60.5, 18);
         }
 
         var bitmap = new RenderTargetBitmap(Width, Height, 96, 96, PixelFormats.Pbgra32);
