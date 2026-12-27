@@ -209,6 +209,10 @@ static class SelfTest
         Check("numeri: rifiuta testo, vuoto, fuori limite, decimali non ammessi",
             Refuses("abc") && Refuses("") && Refuses("100,01") && Refuses("-101") && Refuses("1,5", 0) && Refuses("1.000,5") && Refuses("NaN") && Refuses("1e1"));
 
+        Check("app aperte: esclude senza titolo, sconosciute, doppie e questa app",
+            GameWatcher.Choices([("Gioco", 1), ("", 2), ("Ignota", 9), ("Altra finestra", 1), ("Game Tuner", 5), ("Note", 3)],
+                [(1, "ROB RUN.exe"), (2, "vuota.exe"), (3, "Notepad.exe"), (5, "GameTuner.exe")], 5).SequenceEqual([("Gioco", "ROB RUN"), ("Note", "Notepad")]));
+
         Console.WriteLine(failures == 0 ? "Tutti i controlli superati." : $"{failures} controlli falliti.");
         return failures == 0 ? 0 : 1;
     }

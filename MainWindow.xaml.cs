@@ -3,7 +3,9 @@ using System.ComponentModel;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
@@ -421,6 +423,24 @@ public partial class MainWindow : Window
         Confirm($"Preset \"{name}\" eliminato.");
     }
     void Game_LostFocus(object s, RoutedEventArgs e) => CommitGame();
+
+    void Pick_Click(object s, RoutedEventArgs e)
+    {
+        var menu = new ContextMenu { PlacementTarget = PickButton, Placement = PlacementMode.Bottom, MaxHeight = 420 };
+        foreach (var (title, exe) in GameWatcher.OpenApps())
+        {
+            // TextBlock e non stringa: in un menu "_" diventerebbe un tasto di accesso.
+            var text = new StackPanel { MaxWidth = 380 };
+            text.Children.Add(new TextBlock { Text = title, TextTrimming = TextTrimming.CharacterEllipsis });
+            text.Children.Add(new TextBlock { Text = exe, FontSize = 12, Opacity = 0.8 });
+            var item = new MenuItem { Header = text };
+            AutomationProperties.SetName(item, $"{title}, processo {exe}");
+            item.Click += (_, _) => { GameBox.Text = exe; CommitGame(); };
+            menu.Items.Add(item);
+        }
+        if (menu.Items.Count == 0) menu.Items.Add(new MenuItem { Header = "Nessuna app aperta: avvia il gioco e riprova, oppure scrivi il nome", IsEnabled = false });
+        menu.IsOpen = true;
+    }
 
     void CommitGame()
     {

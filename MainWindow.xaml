@@ -216,6 +216,7 @@
                             <TextBlock Style="{StaticResource Heading}" Text="Gioco e tasto rapido"/>
                             <Label Content="Processo del gioco" Target="{Binding ElementName=GameBox}" Padding="0,0,0,4"/>
                             <TextBox x:Name="GameBox" LostFocus="Game_LostFocus"/>
+                            <Button x:Name="PickButton" Content="Scegli tra le app aperte" Margin="0,8,0,0" Click="Pick_Click"/>
                             <TextBlock x:Name="GameErrorText" Style="{StaticResource FieldError}"/>
                             <Label Content="Tasto rapido on/off (clicca e premi la combinazione)" Target="{Binding ElementName=HotkeyBox}" Padding="0,14,0,4"/>
                             <TextBox x:Name="HotkeyBox" IsReadOnly="True" PreviewKeyDown="Hotkey_KeyDown"/>

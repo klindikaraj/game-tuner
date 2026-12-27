@@ -1,4 +1,5 @@
 using System.Runtime.InteropServices;
+using System.Text;
 
 namespace GameTuner;
 
@@ -23,6 +24,15 @@ static class GameWatcher
     [DllImport("kernel32.dll")] static extern bool CloseHandle(IntPtr handle);
     [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
     [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr hwnd, out uint pid);
+
+    delegate bool WindowCallback(IntPtr hwnd, IntPtr param);
+    [DllImport("user32.dll")] static extern bool EnumWindows(WindowCallback callback, IntPtr param);
+    [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr hwnd);
+    [DllImport("user32.dll")] static extern IntPtr GetShellWindow();
+    [DllImport("user32.dll")] static extern IntPtr GetWindow(IntPtr hwnd, uint command);
+    [DllImport("user32.dll")] static extern int GetWindowLongW(IntPtr hwnd, int index);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetWindowTextW(IntPtr hwnd, StringBuilder text, int max);
+    [DllImport("dwmapi.dll")] static extern int DwmGetWindowAttribute(IntPtr hwnd, int attribute, out int value, int size);
 
     static readonly string[] Crosshair = ["CrosshairPatch.exe", "CrosshairWidget.exe"];
 
@@ -50,6 +60,33 @@ static class GameWatcher
         if (found.Count == 0) return null;
         var text = $"Crosshair Patch è in esecuzione ({string.Join(", ", found)}): colori non applicati.";
         return found.Contains(Crosshair[1]) ? text + " Il widget può restare in memoria anche dopo averlo chiuso dalla Game Bar." : text;
+    }
+
+    /// <summary>App con una finestra visibile, dalla più recente. I titoli servono solo per l'elenco e non vengono salvati.</summary>
+    public static List<(string Title, string Exe)> OpenApps()
+    {
+        var windows = new List<(string, uint)>();
+        EnumWindows((hwnd, _) =>
+        {
+            const int cloaked = 14, exStyle = -20, toolWindow = 0x80;
+            const uint owner = 4;
+            if (!IsWindowVisible(hwnd) || hwnd == GetShellWindow() || GetWindow(hwnd, owner) != 0 || (GetWindowLongW(hwnd, exStyle) & toolWindow) != 0
+                || (DwmGetWindowAttribute(hwnd, cloaked, out var hidden, sizeof(int)) == 0 && hidden != 0)) return true;
+            var title = new StringBuilder(256);
+            GetWindowTextW(hwnd, title, title.Capacity);
+            GetWindowThreadProcessId(hwnd, out var pid);
+            windows.Add((title.ToString(), pid));
+            return true;
+        }, 0);
+        return Choices(windows, Processes(), (uint)Environment.ProcessId);
+    }
+
+    /// <summary>Una voce per eseguibile: niente finestre senza titolo, processi sconosciuti o questa app.</summary>
+    public static List<(string Title, string Exe)> Choices(IEnumerable<(string Title, uint Pid)> windows, IEnumerable<(uint Pid, string Exe)> processes, uint self)
+    {
+        var names = processes.ToDictionary(p => p.Pid, p => Strip(p.Exe));
+        return windows.Where(w => w.Pid != self && !string.IsNullOrWhiteSpace(w.Title) && names.ContainsKey(w.Pid))
+            .Select(w => (w.Title, Exe: names[w.Pid])).DistinctBy(w => w.Exe, StringComparer.OrdinalIgnoreCase).ToList();
     }
 
     /// <summary>Finestra del gioco se è in primo piano, altrimenti 0.</summary>
